@@ -42,6 +42,14 @@ public class Booking {
     private String goodsType;
     private String weight;
 
+    // --- Precise coordinates (house/gate-level pin, not just city) ---
+    // Captured by the frontend LocationPicker (map pin + search), used for
+    // accurate ORS routing and to plot exact markers on TrackingMap.
+    private Double pickupLat;
+    private Double pickupLng;
+    private Double dropLat;
+    private Double dropLng;
+
     // --- Vehicle Details ---
     private String vehicleType;   // e.g., tata-ace, bike, etc.
     private String vehicleLabel;  // Display name for UI
@@ -57,7 +65,8 @@ public class Booking {
     // --- Status & Lifecycle ---
     private String pickupType;    // now | scheduled
     // Statuses: PENDING, ASSIGNED, IN_TRANSIT, DELIVERED_PENDING_CONFIRMATION, DELIVERED, CANCELLED, DISPUTED
-    private String status;       
+    @Indexed
+    private String status;      
 
     // --- NEW: Delivery Verification & OTP Handoff ---
     

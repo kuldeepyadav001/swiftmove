@@ -15,18 +15,18 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
-import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DynamicFareService {
 
-    private final RateCardRepository rateCardRepository;
     private final FareLogRepository fareLogRepository;
+    private final RateCardRepository rateCardRepository;
+    private final RestTemplate restTemplate;
 
     @Value("${ors.api.key}")
     private String orsApiKey;
@@ -69,7 +69,33 @@ public class DynamicFareService {
         long durationMins;
         boolean orsUsed = false;
 
-        if (isOrsReady()) {
+        // Precise coordinates from the map picker take priority — they're
+        // exact (house/gate level) whereas re-geocoding the address text
+        // can drift, especially for addresses ORS's free geocoder can't
+        // resolve precisely (society names, landmarks, etc).
+        boolean hasPreciseCoords = req.getPickupLat() != null && req.getPickupLng() != null
+                && req.getDropLat() != null && req.getDropLng() != null;
+
+        if (hasPreciseCoords) {
+            double[] from = { req.getPickupLat(), req.getPickupLng() };
+            double[] to = { req.getDropLat(), req.getDropLng() };
+            if (isOrsReady()) {
+                try {
+                    double[] route = getOrsDistance(from, to);
+                    distanceKm = route[0];
+                    durationMins = (long) route[1];
+                    orsUsed = true;
+                    log.info("ORS (precise coords): {} → {} = {} km", req.getPickup(), req.getDrop(), distanceKm);
+                } catch (Exception e) {
+                    log.warn("ORS failed on precise coords, using haversine: {}", e.getMessage());
+                    distanceKm = haversineCoords(from, to);
+                    durationMins = estimateDuration(distanceKm);
+                }
+            } else {
+                distanceKm = haversineCoords(from, to);
+                durationMins = estimateDuration(distanceKm);
+            }
+        } else if (isOrsReady()) {
             try {
                 double[] from = geocodeOrs(req.getPickup());
                 double[] to = geocodeOrs(req.getDrop());
@@ -88,8 +114,10 @@ public class DynamicFareService {
             durationMins = estimateDuration(distanceKm);
         }
 
-        // 3. Calculate fare components
-        // Base fare covers includedDistanceKm
+        // 3. Calculate fare components — SIMPLIFIED pricing.
+        // Just base fare + distance. No surge pricing, no waiting charges —
+        // predictable, easy-to-explain pricing instead of the old
+        // surge-multiplier / waiting-minute complexity.
         long baseFare = Math.round(rc.getBaseFare());
 
         // Distance charge — only for km BEYOND included distance
@@ -99,25 +127,19 @@ public class DynamicFareService {
             distanceCharge = Math.round(extraKm * rc.getPerKmRate());
         }
 
-        // Waiting charge — only for minutes BEYOND included waiting
-        int waitingMins = Math.max(0, req.getEstimatedWaitingMins());
+        long subtotal = baseFare + distanceCharge;
+
+        // Surge & waiting charges are disabled — kept as zeroed/neutral
+        // fields (rather than removed) so the response shape, FareLog
+        // schema, and admin rate-card screen don't need to change.
+        int waitingMins = 0;
         long waitingCharge = 0;
-        if (waitingMins > rc.getIncludedWaitingMins()) {
-            int extraMins = waitingMins - rc.getIncludedWaitingMins();
-            waitingCharge = Math.round(extraMins * rc.getPerMinWaitingRate());
-        }
+        double surgeMultiplier = 1.0;
+        boolean surgeApplied = false;
+        String surgeReason = "";
+        long surgeCharge = 0;
 
-        long subtotal = baseFare + distanceCharge + waitingCharge;
-
-        // 4. Surge multiplier
-        double surgeMultiplier = getSurge(rc);
-        boolean surgeApplied = surgeMultiplier > 1.0;
-        String surgeReason = surgeApplied ? getSurgeReason() : "";
-        long surgeCharge = surgeApplied
-                ? Math.round(subtotal * (surgeMultiplier - 1.0))
-                : 0;
-
-        double rawTotal = subtotal + surgeCharge;
+        double rawTotal = subtotal;
 
         // 5. Round to nearest ₹5
         long totalFare = roundToNearest5(rawTotal);
@@ -200,39 +222,6 @@ public class DynamicFareService {
         return fareLogRepository.findAllByOrderByCalculatedAtDesc();
     }
 
-    // ── Surge logic ───────────────────────────────────────────────────────────
-    private double getSurge(RateCard rc) {
-        LocalDateTime now = LocalDateTime.now();
-        DayOfWeek day = now.getDayOfWeek();
-        int hour = now.getHour();
-        boolean isWeekend = day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY;
-        boolean isPeakAM = hour >= 8 && hour <= 10;
-        boolean isPeakPM = hour >= 17 && hour <= 20;
-        boolean isPeak = isPeakAM || isPeakPM;
-        if (isWeekend && isPeak)
-            return rc.getWeekendMultiplier() * rc.getPeakHourMultiplier() - 0.1;
-        if (isWeekend)
-            return rc.getWeekendMultiplier();
-        if (isPeak)
-            return rc.getPeakHourMultiplier();
-        return 1.0;
-    }
-
-    private String getSurgeReason() {
-        LocalDateTime now = LocalDateTime.now();
-        DayOfWeek day = now.getDayOfWeek();
-        int hour = now.getHour();
-        boolean isWeekend = day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY;
-        boolean isPeak = (hour >= 8 && hour <= 10) || (hour >= 17 && hour <= 20);
-        if (isWeekend && isPeak)
-            return "Weekend + peak hours";
-        if (isWeekend)
-            return "Weekend demand";
-        if (isPeak)
-            return "Peak hours (high demand)";
-        return "";
-    }
-
     // ── Helpers ───────────────────────────────────────────────────────────────
     private String detectCity(String pickup, String cityOverride) {
         if (cityOverride != null && !cityOverride.isBlank())
@@ -310,9 +299,8 @@ public class DynamicFareService {
     // ── ORS API calls ─────────────────────────────────────────────────────────
     @SuppressWarnings("unchecked")
     private double[] geocodeOrs(String place) {
-        RestTemplate rt = new RestTemplate();
-        String url = String.format(ORS_GEOCODE, orsApiKey, place.replace(" ", "+"));
-        Map<String, Object> response = (Map<String, Object>) rt.getForObject(url, Map.class);
+    String url = String.format(ORS_GEOCODE, orsApiKey, place.replace(" ", "+"));
+    Map<String, Object> response = (Map<String, Object>) restTemplate.getForObject(url, Map.class);
         List<Object> features = (List<Object>) response.get("features");
         if (features == null || features.isEmpty())
             throw new RuntimeException("Cannot geocode: " + place);
@@ -323,13 +311,12 @@ public class DynamicFareService {
     }
 
     @SuppressWarnings("unchecked")
-    private double[] getOrsDistance(double[] from, double[] to) {
-        RestTemplate rt = new RestTemplate();
-        Map<String, Object> body = Map.of("coordinates", new double[][] { { from[1], from[0] }, { to[1], to[0] } });
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("Authorization", orsApiKey);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        Map<String, Object> response = (Map<String, Object>) rt.postForObject(ORS_DIRECTIONS,
+   private double[] getOrsDistance(double[] from, double[] to) {
+    Map<String, Object> body = Map.of(...);
+    HttpHeaders headers = new HttpHeaders();
+    headers.set("Authorization", orsApiKey);
+    headers.setContentType(MediaType.APPLICATION_JSON);
+    Map<String, Object> response = (Map<String, Object>) restTemplate.postForObject(ORS_DIRECTIONS,
                 new HttpEntity<>(body, headers), Map.class);
         List<Object> routes = (List<Object>) response.get("routes");
         Map<String, Object> route = (Map<String, Object>) routes.get(0);
@@ -344,6 +331,10 @@ public class DynamicFareService {
     private double haversine(String pickup, String drop) {
         double[] from = getCoords(pickup);
         double[] to = getCoords(drop);
+        return haversineCoords(from, to);
+    }
+
+    private double haversineCoords(double[] from, double[] to) {
         double R = 6371.0;
         double dLat = Math.toRadians(to[0] - from[0]);
         double dLng = Math.toRadians(to[1] - from[1]);
