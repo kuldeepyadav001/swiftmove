@@ -7,6 +7,8 @@ import com.swiftmove.repository.BookingRepository;
 import com.swiftmove.repository.UserRepository;
 import com.swiftmove.service.BookingService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,26 +28,18 @@ public class AdminController {
     @GetMapping("/stats")
     public ResponseEntity<Map<String, Object>> stats() {
         long totalUsers    = userRepository.count();
-        long totalShippers = userRepository.findAllByRole(Role.SHIPPER).size();
-        long totalDrivers  = userRepository.findAllByRole(Role.DRIVER).size();
+        long totalShippers = userRepository.countByRole(Role.SHIPPER);
+        long totalDrivers  = userRepository.countByRole(Role.DRIVER);
         long totalBookings = bookingRepository.count();
         long pending       = bookingRepository.countByStatus("PENDING");
         long assigned      = bookingRepository.countByStatus("ASSIGNED");
         long delivered     = bookingRepository.countByStatus("DELIVERED");
         long cancelled     = bookingRepository.countByStatus("CANCELLED");
 
-        // Total revenue = sum of app commission from delivered bookings
-        long totalRevenue = bookingRepository
-                .findByStatusOrderByCreatedAtDesc("DELIVERED")
-                .stream()
-                .mapToLong(Booking::getAppCut)
-                .sum();
-
-        long totalPayouts = bookingRepository
-                .findByStatusOrderByCreatedAtDesc("DELIVERED")
-                .stream()
-                .mapToLong(Booking::getDriverCut)
-                .sum();
+        // Total revenue/payouts — computed on MongoDB via $group/$sum,
+        // NOT by loading all delivered bookings into Java memory.
+        Long totalRevenue = bookingRepository.sumAppCutByStatus("DELIVERED");
+        Long totalPayouts = bookingRepository.sumDriverCutByStatus("DELIVERED");
 
         return ResponseEntity.ok(Map.of(
                 "totalUsers",    totalUsers,
@@ -56,8 +50,8 @@ public class AdminController {
                 "assigned",      assigned,
                 "delivered",     delivered,
                 "cancelled",     cancelled,
-                "totalRevenue",  totalRevenue,
-                "totalPayouts",  totalPayouts
+                "totalRevenue",  totalRevenue != null ? totalRevenue : 0L,
+                "totalPayouts",  totalPayouts != null ? totalPayouts : 0L
         ));
     }
 
@@ -79,10 +73,13 @@ public class AdminController {
         return ResponseEntity.ok(userRepository.findAllByRole(Role.DRIVER));
     }
 
-    // GET /api/admin/bookings — all bookings
+    // GET /api/admin/bookings — all bookings (paginated)
     @GetMapping("/bookings")
-    public ResponseEntity<List<Booking>> allBookings() {
-        return ResponseEntity.ok(bookingRepository.findAllByOrderByCreatedAtDesc());
+    public ResponseEntity<List<Booking>> allBookings(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        Pageable pageable = PageRequest.of(page, Math.min(size, 200));
+        return ResponseEntity.ok(bookingRepository.findAllByOrderByCreatedAtDesc(pageable).getContent());
     }
 
     // DELETE /api/admin/users/{id} — remove user

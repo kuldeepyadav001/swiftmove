@@ -5,6 +5,9 @@ import {
   useContext,
   useCallback,
 } from "react";
+import { IC } from "./shared/Icons";
+import { StatCard, Badge, EmptyState, PublicNavbar } from "./shared/UI";
+import { SkeletonCard, SkeletonRow, StatGridSkeleton } from "./shared/Skeleton";
 import FareEstimate from "./components/FareEstimate";
 import LocationPicker from "./components/LocationPicker";
 import DriverRouteMap from "./components/DriverRouteMap";
@@ -12,6 +15,7 @@ import {
   registerUser,
   loginUser
 } from "./api/authApi";
+import { apiFetch } from "./api/apiFetch";
  import{saveSession,
   loadSession,
   clearSession,
@@ -96,235 +100,6 @@ function useRouter() {
   return { page, go: setPage, user, login, logout };
 }
 
-// ─── Icons ────────────────────────────────────────────────────────────────────
-const IC = {
-  Truck: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <path d="M1 3h15v13H1z" />
-      <path d="M16 8h4l3 3v5h-7V8z" />
-      <circle cx="5.5" cy="18.5" r="2.5" />
-      <circle cx="18.5" cy="18.5" r="2.5" />
-    </svg>
-  ),
-  Map: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0z" />
-      <circle cx="12" cy="10" r="3" />
-    </svg>
-  ),
-  Shield: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  ),
-  Wallet: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <rect x="2" y="5" width="20" height="14" rx="2" />
-      <path d="M16 13a1 1 0 100-2 1 1 0 000 2z" fill="currentColor" />
-      <path d="M2 10h20" />
-    </svg>
-  ),
-  Package: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <path d="M12 2L2 7l10 5 10-5-10-5z" />
-      <path d="M2 17l10 5 10-5" />
-      <path d="M2 12l10 5 10-5" />
-    </svg>
-  ),
-  Check: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
-      strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-      <path d="M20 6L9 17l-5-5" />
-    </svg>
-  ),
-  Arrow: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-      <path d="M5 12h14M12 5l7 7-7 7" />
-    </svg>
-  ),
-  Eye: ({ open }) => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      {open ? (
-        <>
-          <path d="M1 12S5 5 12 5s11 7 11 7-4 7-11 7S1 12 1 12z" />
-          <circle cx="12" cy="12" r="3" />
-        </>
-      ) : (
-        <>
-          <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94" />
-          <path d="M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19" />
-          <line x1="1" y1="1" x2="23" y2="23" />
-        </>
-      )}
-    </svg>
-  ),
-  Home: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-      <polyline points="9,22 9,12 15,12 15,22" />
-    </svg>
-  ),
-  List: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <line x1="8" y1="6" x2="21" y2="6" />
-      <line x1="8" y1="12" x2="21" y2="12" />
-      <line x1="8" y1="18" x2="21" y2="18" />
-      <line x1="3" y1="6" x2="3.01" y2="6" />
-      <line x1="3" y1="12" x2="3.01" y2="12" />
-      <line x1="3" y1="18" x2="3.01" y2="18" />
-    </svg>
-  ),
-  Bell: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
-      <path d="M13.73 21a2 2 0 01-3.46 0" />
-    </svg>
-  ),
-  User: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  ),
-  Logout: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
-      <polyline points="16,17 21,12 16,7" />
-      <line x1="21" y1="12" x2="9" y2="12" />
-    </svg>
-  ),
-  Plus: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  ),
-  TrendUp: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <polyline points="23,6 13.5,15.5 8.5,10.5 1,18" />
-      <polyline points="17,6 23,6 23,12" />
-    </svg>
-  ),
-  Menu: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <line x1="3" y1="6" x2="21" y2="6" />
-      <line x1="3" y1="12" x2="21" y2="12" />
-      <line x1="3" y1="18" x2="21" y2="18" />
-    </svg>
-  ),
-  X: () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  ),
-};
-
-// ─── Shared UI ────────────────────────────────────────────────────────────────
-function StatCard({ label, value, sub, color = "blue", icon: Icon }) {
-  const c = {
-    blue: "bg-blue-50 text-blue-700",
-    green: "bg-emerald-50 text-emerald-700",
-    amber: "bg-amber-50 text-amber-700",
-    slate: "bg-slate-100 text-slate-600",
-  };
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5">
-      <div className="flex items-start justify-between mb-3">
-        <p className="text-sm text-slate-500 font-medium">{label}</p>
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${c[color]}`}>
-          <Icon />
-        </div>
-      </div>
-      <p className="text-2xl font-extrabold text-slate-900">{value}</p>
-      {sub && <p className="text-xs text-slate-400 mt-1">{sub}</p>}
-    </div>
-  );
-}
-
-function Badge({ status }) {
-  const m = {
-    "In transit": "bg-blue-100 text-blue-800",
-    "DELIVERED":  "bg-emerald-100 text-emerald-800",
-    "PENDING":    "bg-amber-100 text-amber-800",
-    "CANCELLED":  "bg-red-100 text-red-800",
-    "ASSIGNED":   "bg-blue-100 text-blue-800",
-    "IN_TRANSIT": "bg-blue-100 text-blue-800",
-    // NEW STATUSES
-    "DELIVERED_PENDING_CONFIRMATION": "bg-purple-100 text-purple-800",
-    "DISPUTED": "bg-red-600 text-white shadow-sm animate-pulse",
-  };
-  
-  const label = status === "DELIVERED_PENDING_CONFIRMATION" ? "Awaiting OTP" : status;
-
-  return (
-    <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-md ${m[status] || "bg-slate-100 text-slate-600"}`}>
-      {label}
-    </span>
-  );
-}
-
-function EmptyState({ title, subtitle, action, onAction }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-300 mb-4">
-        <IC.Package />
-      </div>
-      <h3 className="text-base font-bold text-slate-700 mb-1">{title}</h3>
-      <p className="text-sm text-slate-400 mb-6 max-w-xs">{subtitle}</p>
-      {action && (
-        <button onClick={onAction}
-          className="px-6 py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl transition-all text-sm shadow-lg shadow-blue-200">
-          {action}
-        </button>
-      )}
-    </div>
-  );
-}
-
-function PublicNavbar({ go }) {
-  return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-slate-200">
-      <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-        <button onClick={() => go("landing")} className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-700 flex items-center justify-center text-white">
-            <IC.Truck />
-          </div>
-          <span className="text-lg font-bold text-slate-900">
-            Swift<span className="text-blue-700">Move</span>
-          </span>
-        </button>
-        <div className="flex items-center gap-3">
-          <button onClick={() => go("login")}
-            className="text-sm font-semibold text-slate-700 hover:text-blue-700 px-4 py-2">
-            Log in
-          </button>
-          <button onClick={() => go("register")}
-            className="text-sm font-semibold bg-blue-700 hover:bg-blue-800 text-white px-5 py-2.5 rounded-lg transition-colors">
-            Get started
-          </button>
-        </div>
-      </div>
-    </nav>
-  );
-}
-
 function DashboardShell({
   user, logout, children, navItems, activeTab, setActiveTab,
   notifications, unreadCount, markAllRead, markOneRead,
@@ -337,22 +112,22 @@ function DashboardShell({
         <div className="fixed inset-0 z-20 bg-black/40 lg:hidden"
           onClick={() => setSidebarOpen(false)} />
       )}
-      <aside className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-slate-200 z-30 flex flex-col transition-transform duration-200
+      <aside className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-slate-100 z-30 flex flex-col transition-transform duration-200
         ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static lg:z-auto`}>
         <div className="h-16 flex items-center px-5 border-b border-slate-100 flex-shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-blue-700 flex items-center justify-center text-white mr-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white mr-2.5 shadow-sm">
             <IC.Truck />
           </div>
-          <span className="font-bold text-slate-900">
-            Swift<span className="text-blue-700">Move</span>
+          <span className="font-extrabold text-slate-900">
+            Swift<span className="text-blue-600">Move</span>
           </span>
           <button className="ml-auto lg:hidden text-slate-400" onClick={() => setSidebarOpen(false)}>
             <IC.X />
           </button>
         </div>
         <div className="px-4 py-3 border-b border-slate-100">
-          <span className={`text-xs font-bold px-3 py-1 rounded-full ${isShipper ? "bg-blue-100 text-blue-700" : "bg-slate-800 text-white"}`}>
-            {isShipper ? "Shipper account" : "Driver account"}
+          <span className={`text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-wider ${isShipper ? "bg-blue-50 text-blue-700 border border-blue-100" : "bg-slate-800 text-white"}`}>
+            {isShipper ? "Shipper" : "Driver"}
           </span>
         </div>
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
@@ -360,7 +135,7 @@ function DashboardShell({
             <button key={id}
               onClick={() => { setActiveTab(id); setSidebarOpen(false); }}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
-                ${activeTab === id ? "bg-blue-700 text-white shadow-md shadow-blue-200" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}>
+                ${activeTab === id ? "bg-blue-600 text-white shadow-md shadow-blue-200" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
               <Icon />
               {label}
             </button>
@@ -368,7 +143,7 @@ function DashboardShell({
         </nav>
         <div className="p-4 border-t border-slate-100 flex-shrink-0">
           <div className="flex items-center gap-3 mb-3 px-2">
-            <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm flex-shrink-0">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-blue-50 flex items-center justify-center text-blue-600 font-bold text-sm flex-shrink-0 border border-blue-100">
               {user?.name?.charAt(0).toUpperCase() || "U"}
             </div>
             <div className="overflow-hidden">
@@ -377,7 +152,7 @@ function DashboardShell({
             </div>
           </div>
           <button onClick={logout}
-            className="w-full flex items-center gap-2 text-sm text-slate-500 hover:text-red-600 hover:bg-red-50 px-3 py-2 rounded-lg transition-all">
+            className="w-full flex items-center gap-2 text-sm text-slate-400 hover:text-red-600 hover:bg-red-50 px-3 py-2 rounded-lg transition-all">
             <IC.Logout />
             Log out
           </button>
@@ -385,11 +160,11 @@ function DashboardShell({
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-slate-200 flex items-center px-6 gap-4 flex-shrink-0">
+        <header className="h-16 bg-white/95 backdrop-blur-sm border-b border-slate-100 flex items-center px-6 gap-4 flex-shrink-0">
           <button className="lg:hidden text-slate-500" onClick={() => setSidebarOpen(true)}>
             <IC.Menu />
           </button>
-          <h1 className="text-base font-bold text-slate-900">
+          <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">
             {navItems.find((n) => n.id === activeTab)?.label}
           </h1>
           <div className="ml-auto flex items-center gap-3">
@@ -399,13 +174,33 @@ function DashboardShell({
               markAllRead={markAllRead || (() => {})}
               markOneRead={markOneRead || (() => {})}
             />
-            <div className="w-8 h-8 rounded-full bg-blue-700 flex items-center justify-center text-white text-sm font-bold">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center text-white text-sm font-bold shadow-sm">
               {user?.name?.charAt(0).toUpperCase() || "U"}
             </div>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 pb-24 lg:p-6 lg:pb-6">{children}</main>
       </div>
+
+      {/* ── Mobile Bottom Tab Bar ── */}
+      <nav className="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white/95 backdrop-blur-sm border-t border-slate-100 safe-area-bottom">
+        <div className="flex items-center justify-around px-2 py-1">
+          {navItems.map(({ id, label, icon: Icon }) => (
+            <button key={id}
+              onClick={() => setActiveTab(id)}
+              className={`flex flex-col items-center gap-0.5 py-2 px-3 rounded-xl transition-all min-w-0 flex-1
+                ${activeTab === id
+                  ? "text-blue-600"
+                  : "text-slate-400 active:text-slate-600"}`}>
+              <Icon />
+              <span className={`text-[10px] font-bold truncate ${activeTab === id ? "text-blue-600" : "text-slate-400"}`}>
+                {label}
+              </span>
+              {activeTab === id && <div className="w-1 h-1 rounded-full bg-blue-600 mt-0.5" />}
+            </button>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }
@@ -485,8 +280,11 @@ function ShipperHome({ user, goBook, addNotification }) {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-16">
-        <div className="w-6 h-6 border-2 border-blue-200 border-t-blue-700 rounded-full animate-spin" />
+      <div className="space-y-6">
+        <StatGridSkeleton count={4} />
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={i} />)}
+        </div>
       </div>
     );
   }
@@ -520,6 +318,16 @@ function ShipperHome({ user, goBook, addNotification }) {
               </div>
             ))}
           </div>
+          {/* ── Call driver button ── */}
+          {inTransit[0].driverPhone && (
+            <a href={`tel:${inTransit[0].driverPhone}`}
+              className="flex items-center justify-center gap-2 w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition-all text-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
+                <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/>
+              </svg>
+              Call {inTransit[0].driverName}
+            </a>
+          )}
           {driverLocation && (
             <div className="flex items-center gap-2 text-xs text-emerald-600 font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -665,32 +473,74 @@ if (showPayment && bookedData) return (
   if (step === 5)
     return (
       <div className="max-w-md mx-auto">
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4 text-emerald-600 text-2xl">
-            ✓
+        {/* ── Receipt / Invoice Screen ── */}
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-lg">
+          {/* Header stripe */}
+          <div className="bg-gradient-to-r from-blue-700 to-blue-600 px-6 py-5 text-center">
+            <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-3 backdrop-blur-sm">
+              <span className="text-white text-2xl font-bold">✓</span>
+            </div>
+            <h2 className="text-lg font-extrabold text-white">Booking Confirmed</h2>
+            <p className="text-blue-200 text-xs mt-1">A driver will accept your request shortly</p>
           </div>
-          <h2 className="text-xl font-extrabold text-slate-900 mb-2">Booking confirmed!</h2>
-          <p className="text-slate-500 text-sm mb-6">
-            Booking <span className="font-bold text-blue-700">{booked?.id}</span> is live. A driver will accept shortly.
-          </p>
-          <div className="bg-slate-50 rounded-xl p-4 text-sm space-y-2 mb-6 text-left">
+
+          {/* Booking ID banner */}
+          <div className="bg-slate-50 px-6 py-3 flex items-center justify-between border-b border-slate-100">
+            <span className="text-xs text-slate-500 font-medium">Booking ID</span>
+            <span className="text-sm font-mono font-bold text-slate-800">{booked?.id}</span>
+          </div>
+
+          {/* Route */}
+          <div className="px-6 py-4 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="flex flex-col items-center mt-1">
+                <div className="w-3 h-3 rounded-full bg-blue-600 ring-4 ring-blue-100" />
+                <div className="w-0.5 h-8 bg-slate-200 my-1" />
+                <div className="w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100" />
+              </div>
+              <div className="flex-1 space-y-4">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Pickup</p>
+                  <p className="text-sm font-semibold text-slate-800">{booked?.pickup}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Drop-off</p>
+                  <p className="text-sm font-semibold text-slate-800">{booked?.drop}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Details grid */}
+          <div className="px-6 pb-4 grid grid-cols-2 gap-3">
             {[
-              ["From",    booked?.pickup],
-              ["To",      booked?.drop],
-              ["Goods",   booked?.goodsType],
               ["Vehicle", booked?.vehicleLabel],
-              ["Fare",    `₹${Number(booked?.totalFare).toLocaleString("en-IN")}`],
-            ].map(([l, v]) => (
-              <div key={l} className="flex justify-between">
-                <span className="text-slate-400">{l}</span>
-                <span className="font-semibold text-slate-800">{v}</span>
+              ["Goods", `${booked?.goodsType}`],
+              ["Weight", booked?.weight],
+              ["Type", booked?.pickupType === "scheduled" ? "Scheduled" : "Immediate"],
+            ].filter(([,v]) => v).map(([l, v]) => (
+              <div key={l} className="bg-slate-50 rounded-lg px-3 py-2">
+                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">{l}</p>
+                <p className="text-xs font-semibold text-slate-700 mt-0.5">{v}</p>
               </div>
             ))}
           </div>
-          <button onClick={goHome}
-            className="w-full py-3 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl transition-all">
-            Go to dashboard
-          </button>
+
+          {/* Fare total */}
+          <div className="mx-6 mb-4 bg-blue-50 rounded-xl px-4 py-3 flex items-center justify-between border border-blue-100">
+            <span className="text-sm font-bold text-blue-800">Total Fare</span>
+            <span className="text-xl font-extrabold text-blue-700">
+              ₹{Number(booked?.totalFare).toLocaleString("en-IN")}
+            </span>
+          </div>
+
+          {/* Action */}
+          <div className="px-6 pb-6">
+            <button onClick={goHome}
+              className="w-full py-3.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-200 text-sm">
+              Go to dashboard
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -864,6 +714,8 @@ if (showPayment && bookedData) return (
 function ShipperOrders({ user }) {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading]   = useState(true);
+  const [ratingFor, setRatingFor] = useState(null);  // bookingId being rated
+  const [stars, setStars]       = useState(5);
 
   useEffect(() => {
     getMyBookings()
@@ -879,10 +731,24 @@ function ShipperOrders({ user }) {
     } catch (e) { alert(e.message); }
   };
 
+  const openRating = (id) => { setRatingFor(id); setStars(5); };
+
+  const submitRating = async () => {
+    try {
+      await apiFetch(`/api/bookings/${ratingFor}/rate`, {
+        method: "PUT",
+        body: JSON.stringify({ stars }),
+      });
+      setBookings(prev => prev.map(b => b.id === ratingFor ? { ...b, shipperRating: stars } : b));
+      setRatingFor(null);
+    } catch (e) { alert(e.message); }
+  };
+
   if (loading)
     return (
-      <div className="flex justify-center py-16">
-        <div className="w-6 h-6 border-2 border-blue-200 border-t-blue-700 rounded-full animate-spin" />
+      <div className="space-y-3">
+        <div className="h-4 w-32 bg-slate-200 rounded animate-pulse mb-4" />
+        {Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} />)}
       </div>
     );
 
@@ -911,7 +777,14 @@ function ShipperOrders({ user }) {
                 {b.goodsType} · {b.vehicleLabel} · {new Date(b.createdAt).toLocaleDateString("en-IN")}
               </p>
               {b.driverName && (
-                <p className="text-xs text-blue-600 font-medium mt-0.5">Driver: {b.driverName}</p>
+                <p className="text-xs text-blue-600 font-medium mt-0.5">
+                  Driver: {b.driverName}
+                  {b.driverPhone && (
+                    <a href={`tel:${b.driverPhone}`} className="ml-2 text-emerald-600 hover:text-emerald-700" title="Call driver">
+                       {b.driverPhone}
+                    </a>
+                  )}
+                </p>
               )}
             </div>
            <div className="text-right flex-shrink-0 space-y-1.5">
@@ -942,10 +815,51 @@ function ShipperOrders({ user }) {
       Cancel
     </button>
   )}
+  {b.status === "DELIVERED" && !b.shipperRating && (
+    <button onClick={() => openRating(b.id)}
+      className="block text-xs text-amber-600 hover:text-amber-700 font-bold ml-auto">
+       Rate driver
+    </button>
+  )}
+  {b.shipperRating && (
+    <div className="flex items-center gap-0.5 mt-1">
+      {[1,2,3,4,5].map(s => (
+        <span key={s} className={`text-xs ${s <= b.shipperRating ? "text-amber-400" : "text-slate-300"}`}>★</span>
+      ))}
+    </div>
+  )}
 </div>
           </div>
         ))}
       </div>
+      {/* ── Rating Modal ── */}
+      {ratingFor && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.6)" }}
+        onClick={() => setRatingFor(null)}>
+        <div className="bg-white rounded-2xl p-8 max-w-sm w-full text-center" onClick={e => e.stopPropagation()}>
+          <p className="text-lg font-bold text-slate-900 mb-1">Rate your driver</p>
+          <p className="text-sm text-slate-400 mb-6">How was the delivery?</p>
+          <div className="flex justify-center gap-2 mb-6">
+            {[1,2,3,4,5].map(s => (
+              <button key={s} onClick={() => setStars(s)}
+                className={`text-3xl transition-all hover:scale-110 ${s <= stars ? "text-amber-400" : "text-slate-200"}`}>
+                ★
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-3">
+            <button onClick={() => setRatingFor(null)}
+              className="flex-1 py-3 border-2 border-slate-200 text-slate-600 font-bold rounded-xl text-sm hover:border-slate-300 transition-all">
+              Skip
+            </button>
+            <button onClick={submitRating}
+              className="flex-1 py-3 bg-blue-700 text-white font-bold rounded-xl text-sm hover:bg-blue-800 transition-all shadow-lg shadow-blue-200">
+              Submit
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
     </div>
   );
 }
@@ -962,14 +876,16 @@ function DeliveryHandoffPanel({ booking, onUpdate }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Helper: Convert File to Base64 for MongoDB storage
-  const handleFileChange = (e) => {
+  // Helper: Compress + convert File to Base64 for MongoDB storage
+  // Client-side compression keeps images at ~300-500KB (vs 5-15MB from phone cameras)
+  const handleFileChange = async (e) => {
     const files = Array.from(e.target.files);
-    files.forEach(file => {
-      const reader = new FileReader();
-      reader.onloadend = () => setImages(prev => [...prev, reader.result]);
-      reader.readAsDataURL(file);
-    });
+    for (const file of files) {
+      if (file.size > 15 * 1024 * 1024) { setError("Image too large (max 15MB before compression)"); return; }
+      const { compressImage } = await import("./utils/imageCompress");
+      const b64 = await compressImage(file);
+      if (b64) setImages(prev => [...prev, b64]);
+    }
   };
 
   const handleRequest = async () => {
@@ -1142,8 +1058,12 @@ function DriverHome({ user }) {
 
   if (loading)
     return (
-      <div className="flex justify-center py-16">
-        <div className="w-6 h-6 border-2 border-blue-200 border-t-blue-700 rounded-full animate-spin" />
+      <div className="space-y-6">
+        <div className="h-14 rounded-2xl bg-slate-200 animate-pulse" />
+        <StatGridSkeleton count={3} />
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={i} />)}
+        </div>
       </div>
     );
 
@@ -1332,8 +1252,11 @@ function DriverEarnings({ user }) {
 
   if (loading)
     return (
-      <div className="flex justify-center py-16">
-        <div className="w-6 h-6 border-2 border-blue-200 border-t-blue-700 rounded-full animate-spin" />
+      <div className="space-y-6">
+        <StatGridSkeleton count={3} />
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={i} />)}
+        </div>
       </div>
     );
 
@@ -1388,11 +1311,12 @@ function DriverEarnings({ user }) {
 //     when the WebSocket status_update says a driver was assigned
 // ─────────────────────────────────────────────────────────────────────────────
 function ShipperDashboard({ user, logout }) {
+  const ws = useWebSocket();
   const {
     notifications, unreadCount, toasts,
     markAllRead, markOneRead, dismissToast,
-    addNotification,   // ✅ FIX 5: now passed to ShipperHome
-  } = useNotifications(user, null);
+    addNotification,
+  } = useNotifications(user, ws);
   const [tab, setTab] = useState("home");
   const navItems = [
     { id: "home",    label: "Dashboard",     icon: IC.Home  },
@@ -1420,10 +1344,11 @@ function ShipperDashboard({ user, logout }) {
 }
 
 function DriverDashboard({ user, logout }) {
+  const ws = useWebSocket();
   const {
     notifications, unreadCount, toasts,
     markAllRead, markOneRead, dismissToast,
-  } = useNotifications(user, null);
+  } = useNotifications(user, ws);
   const [tab, setTab] = useState("home");
   const navItems = [
     { id: "home",     label: "Dashboard", icon: IC.Home   },
@@ -1473,75 +1398,108 @@ function LoginPage({ go, login }) {
       setError(err.message || "Login failed. Please check your credentials.");
     } finally { setLoading(false); }
   };
-if (showForgot) return (
-  <div className="min-h-screen bg-slate-50 flex flex-col">
-    <PublicNavbar go={go}/>
-    <div className="flex-1 flex items-center justify-center px-6 pt-24 pb-12">
-      <ForgotPassword
-        onBack={() => setShowForgot(false)}
-        onSuccess={() => { setShowForgot(false); alert("Password reset! Please log in."); }}
-      />
-    </div>
-  </div>
-);
-  return (
+
+  if (showForgot) return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      <PublicNavbar go={go} />
+      <PublicNavbar go={go}/>
       <div className="flex-1 flex items-center justify-center px-6 pt-24 pb-12">
-        <div className="w-full max-w-md">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
-            <div className="bg-blue-700 px-8 py-6">
-              <h1 className="text-2xl font-extrabold text-white">Welcome back</h1>
-              <p className="text-blue-200 text-sm mt-1">Log in to your SwiftMove account</p>
+        <ForgotPassword
+          onBack={() => setShowForgot(false)}
+          onSuccess={() => { setShowForgot(false); alert("Password reset! Please log in."); }}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-white flex flex-col">
+      <PublicNavbar go={go} />
+      <div className="flex-1 flex">
+        {/* Left panel - branding */}
+        <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 to-blue-800 relative overflow-hidden items-center justify-center p-12">
+          <div className="absolute -top-20 -right-20 w-80 h-80 bg-blue-500 rounded-full blur-3xl opacity-30" />
+          <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-400 rounded-full blur-3xl opacity-20" />
+          <div className="relative max-w-md">
+            <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center mb-8 backdrop-blur-sm">
+              <IC.Truck className="w-7 h-7 text-white" />
             </div>
-            <div className="p-8">
-              <div className="flex rounded-xl bg-slate-100 p-1 mb-6">
-                {["shipper", "driver"].map((r) => (
-                  <button key={r} onClick={() => setRole(r)}
-                    className={`flex-1 py-2.5 rounded-lg text-sm font-bold capitalize transition-all
-                      ${role === r ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
-                    {r}
+            <h2 className="text-4xl font-extrabold text-white leading-tight">Move goods<br/>with confidence.</h2>
+            <p className="mt-4 text-blue-100 text-lg leading-relaxed">Track your shipments in real-time, connect with verified drivers, and get your goods delivered safely.</p>
+            <div className="mt-10 flex gap-8">
+              <div>
+                <p className="text-3xl font-extrabold text-white">10K+</p>
+                <p className="text-sm text-blue-200 mt-1">Deliveries</p>
+              </div>
+              <div>
+                <p className="text-3xl font-extrabold text-white">22</p>
+                <p className="text-sm text-blue-200 mt-1">Cities</p>
+              </div>
+              <div>
+                <p className="text-3xl font-extrabold text-white">4.8★</p>
+                <p className="text-sm text-blue-200 mt-1">Rating</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right panel - form */}
+        <div className="flex-1 flex items-center justify-center px-6 py-12">
+          <div className="w-full max-w-md">
+            <div className="mb-8">
+              <h1 className="text-3xl font-extrabold text-slate-900">Welcome back</h1>
+              <p className="text-slate-500 mt-2">Log in to your SwiftMove account</p>
+            </div>
+
+            <div className="flex rounded-xl bg-slate-100 p-1 mb-8">
+              {["shipper", "driver"].map((r) => (
+                <button key={r} onClick={() => setRole(r)}
+                  className={`flex-1 py-3 rounded-lg text-sm font-bold capitalize transition-all
+                    ${role === r ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+                  {r}
+                </button>
+              ))}
+            </div>
+
+            {error && (
+              <div className="mb-6 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 font-medium">{error}</div>
+            )}
+
+            <div className="space-y-5">
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">Email</label>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSubmit()} placeholder="you@example.com"
+                  className="w-full px-4 py-3.5 rounded-xl border border-slate-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none text-sm transition-all" />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">Password</label>
+                <div className="relative">
+                  <input type={showPass ? "text" : "password"} value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleSubmit()} placeholder="••••••••"
+                    className="w-full px-4 py-3.5 pr-11 rounded-xl border border-slate-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none text-sm transition-all" />
+                  <button onClick={() => setShowPass(!showPass)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                    <IC.Eye open={showPass} />
                   </button>
-                ))}
-              </div>
-              {error && (
-                <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 font-medium">{error}</div>
-              )}
-              <div className="space-y-4">
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 block">Email address</label>
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSubmit()} placeholder="you@example.com"
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none text-sm" />
                 </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 block">Password</label>
-                  <div className="relative">
-                    <input type={showPass ? "text" : "password"} value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && handleSubmit()} placeholder="••••••••"
-                      className="w-full px-4 py-3 pr-11 rounded-xl border border-slate-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none text-sm" />
-                    <button onClick={() => setShowPass(!showPass)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                      <IC.Eye open={showPass} />
-                    </button>
-                  </div>
-                  <div className="flex justify-end mt-1.5">
-                    <button onClick={() => setShowForgot(true)} className="text-xs text-blue-600 hover:text-blue-800 font-semibold">Forgot password?</button>
-                  </div>
+                <div className="flex justify-end mt-2">
+                  <button onClick={() => setShowForgot(true)} className="text-xs text-blue-600 hover:text-blue-800 font-bold">Forgot password?</button>
                 </div>
               </div>
-              <button onClick={handleSubmit} disabled={loading || !email || !password}
-                className="w-full mt-6 py-3.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-200 flex items-center justify-center gap-2 text-sm">
-                {loading ? (
-                  <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Signing in…</>
-                ) : `Log in as ${role}`}
-              </button>
-              <p className="text-center text-sm text-slate-500 mt-5">
-                No account?{" "}
-                <button onClick={() => go("register")} className="text-blue-600 font-bold hover:text-blue-800">Create one free</button>
-              </p>
             </div>
+
+            <button onClick={handleSubmit} disabled={loading || !email || !password}
+              className="w-full mt-8 py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-200 flex items-center justify-center gap-2 text-sm">
+              {loading ? (
+                <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Signing in…</>
+              ) : `Log in as ${role}`}
+            </button>
+
+            <p className="text-center text-sm text-slate-500 mt-8">
+              Don't have an account?{" "}
+              <button onClick={() => go("register")} className="text-blue-600 font-bold hover:text-blue-800">Create one free</button>
+            </p>
           </div>
         </div>
       </div>
@@ -1573,92 +1531,126 @@ function RegisterPage({ go, login }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-white flex flex-col">
       <PublicNavbar go={go} />
-      <div className="flex-1 flex items-center justify-center px-6 pt-24 pb-12">
-        <div className="w-full max-w-md">
-          {step === 1 && (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
-              <div className="bg-blue-700 px-8 py-6">
-                <h1 className="text-2xl font-extrabold text-white">Create your account</h1>
-                <p className="text-blue-200 text-sm mt-1">Join SwiftMove — free to start</p>
-              </div>
-              <div className="p-8">
-                <p className="text-sm font-semibold text-slate-700 mb-3">I want to join as a…</p>
-                <div className="grid grid-cols-2 gap-3 mb-6">
+      <div className="flex-1 flex">
+        {/* Left panel - branding */}
+        <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 to-blue-800 relative overflow-hidden items-center justify-center p-12">
+          <div className="absolute -top-20 -right-20 w-80 h-80 bg-blue-500 rounded-full blur-3xl opacity-30" />
+          <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-400 rounded-full blur-3xl opacity-20" />
+          <div className="relative max-w-md">
+            <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center mb-8 backdrop-blur-sm">
+              <IC.Shield className="w-7 h-7 text-white" />
+            </div>
+            <h2 className="text-4xl font-extrabold text-white leading-tight">Join 500+<br/>businesses today.</h2>
+            <p className="mt-4 text-blue-100 text-lg leading-relaxed">Start shipping with verified drivers, real-time tracking, and flexible payments.</p>
+            <div className="mt-10 space-y-4">
+              {[["Free to start", "No setup fees or monthly charges"], ["Verified drivers", "KYC-checked with Aadhar & PAN"], ["24/7 support", "Always here when you need us"]].map(([t, d]) => (
+                <div key={t} className="flex items-start gap-3">
+                  <div className="w-5 h-5 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <IC.Check className="w-3 h-3 text-white" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-white text-sm">{t}</p>
+                    <p className="text-blue-200 text-xs mt-0.5">{d}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right panel - form */}
+        <div className="flex-1 flex items-center justify-center px-6 py-12">
+          <div className="w-full max-w-md">
+            {step === 1 && (
+              <>
+                <div className="mb-8">
+                  <h1 className="text-3xl font-extrabold text-slate-900">Create account</h1>
+                  <p className="text-slate-500 mt-2">Join SwiftMove — free to start</p>
+                </div>
+
+                <p className="text-sm font-bold text-slate-700 mb-4">I want to join as a…</p>
+                <div className="grid grid-cols-2 gap-4 mb-8">
                   {[
-                    { r: "shipper", label: "Shipper", sub: "Send goods" },
-                    { r: "driver",  label: "Driver",  sub: "Earn by driving" },
-                  ].map(({ r, label, sub }) => (
+                    { r: "shipper", label: "Shipper", sub: "Send goods", icon: IC.Package },
+                    { r: "driver",  label: "Driver",  sub: "Earn by driving", icon: IC.Truck },
+                  ].map(({ r, label, sub, icon: Icon }) => (
                     <button key={r} onClick={() => setRole(r)}
-                      className={`border-2 rounded-xl p-4 text-left transition-all
+                      className={`border-2 rounded-xl p-5 text-left transition-all
                         ${role === r ? "border-blue-600 bg-blue-50" : "border-slate-200 hover:border-slate-300"}`}>
+                      <Icon className={`w-6 h-6 mb-3 ${role === r ? "text-blue-600" : "text-slate-400"}`} />
                       <p className={`text-sm font-bold ${role === r ? "text-blue-700" : "text-slate-800"}`}>{label}</p>
-                      <p className="text-xs text-slate-400">{sub}</p>
-                      {role === r && <div className="mt-2 text-blue-600"><IC.Check /></div>}
+                      <p className="text-xs text-slate-400 mt-0.5">{sub}</p>
                     </button>
                   ))}
                 </div>
+
                 <button onClick={() => setStep(2)}
-                  className="w-full py-3.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-200 text-sm flex items-center justify-center gap-2">
+                  className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-200 text-sm flex items-center justify-center gap-2">
                   Continue as {role} <IC.Arrow />
                 </button>
-                <p className="text-center text-sm text-slate-500 mt-5">
+
+                <p className="text-center text-sm text-slate-500 mt-8">
                   Already have an account?{" "}
                   <button onClick={() => go("login")} className="text-blue-600 font-bold hover:text-blue-800">Log in</button>
                 </p>
-              </div>
-            </div>
-          )}
-          {step === 2 && (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
-              <div className="bg-blue-700 px-8 py-6">
-                <button onClick={() => setStep(1)} className="text-blue-300 hover:text-white text-xs font-semibold mb-2 transition-colors">
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <button onClick={() => setStep(1)} className="text-sm text-blue-600 hover:text-blue-800 font-bold mb-6 transition-colors">
                   ← Change role
                 </button>
-                <h1 className="text-2xl font-extrabold text-white">Your details</h1>
-                <p className="text-blue-200 text-sm mt-1">Registering as <span className="font-bold text-white capitalize">{role}</span></p>
-              </div>
-              <div className="p-8 space-y-4">
-                {error && (
-                  <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 font-medium">{error}</div>
-                )}
-                {[
-                  ["name",     "Full name",       "text",     "Priya Sharma"],
-                  ["email",    "Email address",   "email",    "priya@example.com"],
-                  ["phone",    "Mobile number",   "tel",      "9876543210"],
-                  ["password", "Password",        "password", "Min. 8 characters"],
-                ].map(([k, l, t, p]) => (
-                  <div key={k}>
-                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 block">{l}</label>
-                    <div className="relative">
-                      <input type={k === "password" ? (showPass ? "text" : "password") : t}
-                        value={form[k]} onChange={(e) => up(k, e.target.value)} placeholder={p}
-                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none text-sm" />
-                      {k === "password" && (
-                        <button onClick={() => setShowPass(!showPass)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                          <IC.Eye open={showPass} />
-                        </button>
-                      )}
+                <div className="mb-8">
+                  <h1 className="text-3xl font-extrabold text-slate-900">Your details</h1>
+                  <p className="text-slate-500 mt-2">Registering as <span className="font-bold text-blue-600 capitalize">{role}</span></p>
+                </div>
+
+                <div className="space-y-5">
+                  {error && (
+                    <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 font-medium">{error}</div>
+                  )}
+                  {[
+                    ["name",     "Full name",       "text",     "Priya Sharma"],
+                    ["email",    "Email address",   "email",    "priya@example.com"],
+                    ["phone",    "Mobile number",   "tel",      "9876543210"],
+                    ["password", "Password",        "password", "Min. 8 characters"],
+                  ].map(([k, l, t, p]) => (
+                    <div key={k}>
+                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 block">{l}</label>
+                      <div className="relative">
+                        <input type={k === "password" ? (showPass ? "text" : "password") : t}
+                          value={form[k]} onChange={(e) => up(k, e.target.value)} placeholder={p}
+                          className="w-full px-4 py-3.5 rounded-xl border border-slate-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none text-sm transition-all" />
+                        {k === "password" && (
+                          <button onClick={() => setShowPass(!showPass)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <IC.Eye open={showPass} />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
-                {role === "driver" && (
-                  <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800">
-                    You will need to upload Aadhar, PAN and commercial license after registration.
-                  </div>
-                )}
-                <button onClick={handleRegister}
-                  disabled={loading || !form.name || !form.email || !form.phone || !form.password}
-                  className="w-full py-3.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-200 flex items-center justify-center gap-2 text-sm">
-                  {loading ? (
-                    <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Creating account…</>
-                  ) : "Create my account"}
-                </button>
-              </div>
-            </div>
-          )}
+                  ))}
+
+                  {role === "driver" && (
+                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800">
+                      You will need to upload Aadhar, PAN and commercial license after registration.
+                    </div>
+                  )}
+
+                  <button onClick={handleRegister}
+                    disabled={loading || !form.name || !form.email || !form.phone || !form.password}
+                    className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-200 flex items-center justify-center gap-2 text-sm">
+                    {loading ? (
+                      <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Creating account…</>
+                    ) : "Create my account"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -1666,122 +1658,201 @@ function RegisterPage({ go, login }) {
 }
 
 function LandingPage({ go }) {
-  const features = [
-    { icon: IC.Map,    title: "Live GPS tracking",  desc: "Real-time tracking from pickup to delivery."     },
-    { icon: IC.Truck,  title: "Verified drivers",   desc: "KYC-verified with Aadhar, PAN and licenses."    },
-    { icon: IC.Wallet, title: "Flexible payments",  desc: "UPI, cards, net banking or cash."               },
-    { icon: IC.Shield, title: "Cargo insurance",    desc: "Optional insurance on every booking."           },
+  const services = [
+    { icon: IC.Truck,  title: "Intra-city delivery", desc: "Same-day goods transport across your city."         },
+    { icon: IC.Map,    title: "Live GPS tracking",    desc: "Real-time location from pickup to drop-off."        },
+    { icon: IC.Shield, title: "Verified drivers",     desc: "KYC-verified with Aadhar, PAN, and licenses."       },
+    { icon: IC.Wallet, title: "Flexible payments",    desc: "UPI, cards, net banking, or cash on delivery."       },
+    { icon: IC.Package,title: "All vehicle types",    desc: "Bike, three-wheeler, Tata Ace, pickup, large truck." },
+    { icon: IC.Check,  title: "OTP delivery proof",   desc: "6-digit code confirms safe handoff every time."      },
+  ];
+  const steps = [
+    { num: "01", title: "Book",    desc: "Enter pickup & drop, choose your vehicle."        },
+    { num: "02", title: "Match",   desc: "A verified driver accepts your request."           },
+    { num: "03", title: "Track",   desc: "Watch your shipment move in real-time on the map."  },
+    { num: "04", title: "Deliver", desc: "Driver uploads proof. You confirm with OTP."       },
+    { num: "05", title: "Rate",    desc: "Rate your experience. Help the community grow."     },
   ];
   return (
     <div className="min-h-screen bg-white">
       <PublicNavbar go={go} />
-      <section className="pt-32 pb-20 px-6 bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100">
-        <div className="max-w-6xl mx-auto flex flex-col lg:flex-row items-center gap-16">
-          <div className="flex-1 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-800 text-xs font-semibold px-3 py-1.5 rounded-full mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
-              Now live in beta
-            </div>
-            <h1 className="text-5xl lg:text-6xl font-extrabold text-slate-900 leading-tight tracking-tight mb-6">
-              India's smartest<br />
-              <span className="text-blue-700">logistics platform</span>
+
+      {/* Hero */}
+      <section className="relative pt-28 pb-20 px-6 bg-gradient-to-br from-blue-50 via-white to-slate-50 overflow-hidden">
+        <div className="absolute -top-40 -right-40 w-96 h-96 bg-blue-100 rounded-full blur-3xl opacity-40" />
+        <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-cyan-100 rounded-full blur-3xl opacity-30" />
+        <div className="relative max-w-6xl mx-auto grid md:grid-cols-2 gap-12 items-center">
+          <div>
+            <span className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 text-xs font-bold px-3 py-1.5 rounded-full border border-blue-100 mb-6">
+              <span className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse" />
+              Trusted by 500+ businesses
+            </span>
+            <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 leading-tight">
+              Move goods<br/>
+              <span className="text-blue-600">anywhere, anytime.</span>
             </h1>
-            <p className="text-lg text-slate-500 max-w-xl mb-10 leading-relaxed">
-              On-demand goods transport with a verified driver network. Book, track and pay — all in one place.
+            <p className="mt-4 text-slate-600 text-lg max-w-md">
+              SwiftMove connects you with verified drivers for fast, reliable intra-city logistics. Book, track, and confirm — all in one place.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-              <button onClick={() => go("register")}
-                className="flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-800 text-white font-bold px-8 py-4 rounded-xl transition-all shadow-lg shadow-blue-200 text-base">
-                Create free account <IC.Arrow />
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button onClick={() => go("register")} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold shadow-lg shadow-blue-200 transition-all hover:scale-[1.02]">
+                Get Started →
               </button>
-              <button onClick={() => go("login")}
-                className="flex items-center justify-center border-2 border-slate-300 hover:border-blue-400 text-slate-700 hover:text-blue-700 font-bold px-8 py-4 rounded-xl transition-all text-base">
-                Log in
+              <button onClick={() => go("login")} className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-6 py-3 rounded-lg font-semibold transition-all">
+                Login →
               </button>
             </div>
           </div>
-          <div className="flex-1 max-w-md w-full">
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl shadow-blue-100 overflow-hidden">
-              <div className="bg-blue-700 px-5 py-4 flex items-center justify-between">
-                <span className="text-white font-bold text-sm">Live shipment</span>
-                <span className="text-xs bg-emerald-400 text-emerald-900 font-bold px-2.5 py-1 rounded-full">● In transit</span>
-              </div>
-              <div className="relative h-40 bg-slate-100 overflow-hidden">
-                <svg className="absolute inset-0 w-full h-full" viewBox="0 0 400 160">
-                  <path d="M60 130 Q 160 80 340 30" fill="none" stroke="#1d4ed8" strokeWidth="2.5"
-                    strokeDasharray="8 4" strokeLinecap="round" />
-                  <circle cx="60"  cy="130" r="7" fill="#1d4ed8" />
-                  <circle cx="340" cy="30"  r="7" fill="#16a34a" />
-                  <circle cx="210" cy="78"  r="9" fill="white" stroke="#1d4ed8" strokeWidth="2" />
-                </svg>
-                <div className="absolute bottom-2 left-3 bg-white rounded-lg px-2.5 py-1 shadow text-xs font-semibold">📍 Kanpur</div>
-                <div className="absolute top-2 right-3 bg-white rounded-lg px-2.5 py-1 shadow text-xs font-semibold">📍 Delhi</div>
-              </div>
-              <div className="px-5 py-3 grid grid-cols-3 gap-3 border-b border-slate-100">
-                {[["ETA", "2h 40m"], ["Distance", "420 km"], ["Driver", "4.9 ★"]].map(([l, v]) => (
-                  <div key={l}>
-                    <p className="text-xs text-slate-400">{l}</p>
-                    <p className="text-sm font-bold text-slate-900">{v}</p>
+          <div className="hidden md:block">
+            <div className="bg-white rounded-2xl shadow-2xl shadow-blue-100/50 border border-slate-100 p-6 relative">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <IC.Map className="w-4 h-4 text-white" />
                   </div>
-                ))}
+                  <span className="font-bold text-slate-900">Live Shipment</span>
+                </div>
+                <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-full">In Transit</span>
               </div>
-              <div className="px-5 py-3 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">RK</div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Rajesh Kumar</p>
-                  <p className="text-xs text-slate-400">Tata Ace · UP32 AB 4821</p>
+              <div className="relative h-44 bg-gradient-to-br from-blue-50 to-slate-50 rounded-xl overflow-hidden">
+                <svg className="absolute inset-0 w-full h-full" viewBox="0 0 200 160">
+                  <path d="M30,130 Q60,40 100,80 T170,30" fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeDasharray="6,3" opacity="0.6"/>
+                  <circle cx="30" cy="130" r="6" fill="#22c55e"/>
+                  <circle cx="170" cy="30" r="6" fill="#ef4444"/>
+                  <circle cx="100" cy="80" r="8" fill="#3b82f6" opacity="0.3"/>
+                  <circle cx="100" cy="80" r="4" fill="#3b82f6"/>
+                </svg>
+                <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm rounded-lg px-3 py-2 text-xs shadow-sm">
+                  <span className="font-bold text-slate-900">Tata Ace</span> · ₹1,240
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+                <div className="bg-slate-50 rounded-lg py-2">
+                  <p className="text-lg font-extrabold text-slate-900">12 km</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Distance</p>
+                </div>
+                <div className="bg-slate-50 rounded-lg py-2">
+                  <p className="text-lg font-extrabold text-slate-900">28 min</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">ETA</p>
+                </div>
+                <div className="bg-slate-50 rounded-lg py-2">
+                  <p className="text-lg font-extrabold text-slate-900">4.9★</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Driver</p>
                 </div>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Stats */}
+      <section className="border-y border-slate-100 bg-white">
+        <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 divide-x divide-slate-100">
+          {[["500+","Businesses"],["10,000+","Deliveries"],["22","Cities"],["4.8★","Avg Rating"]].map(([n,l]) => (
+            <div key={l} className="py-8 text-center">
+              <p className="text-2xl font-extrabold text-slate-900">{n}</p>
+              <p className="text-xs text-slate-500 mt-1 uppercase tracking-wider">{l}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Services */}
       <section className="py-20 px-6 bg-slate-50">
         <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-14">
-            <h2 className="text-3xl font-extrabold text-slate-900">Everything logistics needs</h2>
+          <div className="text-center mb-12">
+            <span className="text-blue-600 font-bold text-sm uppercase tracking-wider">What We Offer</span>
+            <h2 className="mt-2 text-3xl font-extrabold text-slate-900">Complete logistics, simplified.</h2>
+            <p className="mt-2 text-slate-500 max-w-md mx-auto">From booking to delivery proof — everything you need in one platform.</p>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {features.map(({ icon: Icon, title, desc }) => (
-              <div key={title}
-                className="bg-white rounded-xl border border-slate-200 p-6 hover:border-blue-300 hover:shadow-lg transition-all group">
-                <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center mb-4 group-hover:bg-blue-700 group-hover:text-white transition-all">
-                  <Icon />
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {services.map(s => (
+              <div key={s.title} className="bg-white rounded-xl p-6 border border-slate-100 hover:border-blue-200 hover:shadow-md transition-all group">
+                <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center mb-4 group-hover:bg-blue-100 transition-colors">
+                  <s.icon className="w-5 h-5 text-blue-600" />
                 </div>
-                <h3 className="font-bold text-slate-900 mb-2 text-sm">{title}</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">{desc}</p>
+                <h3 className="font-bold text-slate-900">{s.title}</h3>
+                <p className="text-sm text-slate-500 mt-1 leading-relaxed">{s.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
-      <section className="py-20 px-6 bg-blue-700">
-        <div className="max-w-3xl mx-auto text-center">
-          <h2 className="text-4xl font-extrabold text-white mb-4">Ready to move smarter?</h2>
-          <p className="text-blue-200 text-lg mb-10">Join thousands of shippers and drivers already using SwiftMove.</p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <button onClick={() => go("register")}
-              className="bg-white text-blue-700 font-bold px-8 py-4 rounded-xl hover:bg-blue-50 transition-all text-base shadow-xl">
-              Create free account
-            </button>
-            <button onClick={() => go("login")}
-              className="border-2 border-white/40 text-white font-bold px-8 py-4 rounded-xl hover:bg-white/10 transition-all text-base">
-              Log in
-            </button>
+
+      {/* How it works */}
+      <section className="py-20 px-6 bg-white">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <span className="text-blue-600 font-bold text-sm uppercase tracking-wider">How It Works</span>
+            <h2 className="mt-2 text-3xl font-extrabold text-slate-900">Five simple steps.</h2>
+          </div>
+          <div className="grid gap-4">
+            {steps.map(s => (
+              <div key={s.num} className="flex items-start gap-4 p-5 rounded-xl bg-slate-50 hover:bg-blue-50/50 transition-colors border border-transparent hover:border-blue-100">
+                <span className="flex-shrink-0 w-10 h-10 bg-blue-600 text-white font-extrabold rounded-lg flex items-center justify-center text-sm">{s.num}</span>
+                <div>
+                  <h3 className="font-bold text-slate-900">{s.title}</h3>
+                  <p className="text-sm text-slate-500 mt-0.5">{s.desc}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
-      <footer className="bg-slate-900 text-slate-400 py-10 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md bg-blue-600 flex items-center justify-center text-white"><IC.Truck /></div>
-            <span className="text-white font-bold">Swift<span className="text-blue-400">Move</span></span>
+
+      {/* CTA */}
+      <section className="py-20 px-6 bg-gradient-to-br from-blue-600 to-blue-800">
+        <div className="max-w-2xl mx-auto text-center">
+          <h2 className="text-3xl font-extrabold text-white">Ready to move?</h2>
+          <p className="mt-3 text-blue-100">Join 500+ businesses already using SwiftMove for their daily logistics.</p>
+          <button onClick={() => go("register")} className="mt-8 bg-white text-blue-600 hover:bg-blue-50 px-8 py-3 rounded-lg font-bold shadow-xl transition-all hover:scale-[1.02]">
+            Start Shipping Today →
+          </button>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-slate-900 text-white py-12 px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
+            <div>
+              <h4 className="font-extrabold text-lg mb-3">🚚 SwiftMove</h4>
+              <p className="text-slate-400 text-sm leading-relaxed">Fast, reliable intra-city logistics for businesses and individuals across India.</p>
+            </div>
+            <div>
+              <h4 className="font-bold text-sm uppercase tracking-wider text-slate-300 mb-3">Product</h4>
+              <ul className="space-y-2 text-sm text-slate-400">
+                <li className="hover:text-white cursor-pointer">Shipper App</li>
+                <li className="hover:text-white cursor-pointer">Driver App</li>
+                <li className="hover:text-white cursor-pointer">Admin Console</li>
+                <li className="hover:text-white cursor-pointer">API Access</li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-bold text-sm uppercase tracking-wider text-slate-300 mb-3">Company</h4>
+              <ul className="space-y-2 text-sm text-slate-400">
+                <li className="hover:text-white cursor-pointer">About Us</li>
+                <li className="hover:text-white cursor-pointer">Careers</li>
+                <li className="hover:text-white cursor-pointer">Blog</li>
+                <li className="hover:text-white cursor-pointer">Contact</li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-bold text-sm uppercase tracking-wider text-slate-300 mb-3">Legal</h4>
+              <ul className="space-y-2 text-sm text-slate-400">
+                <li className="hover:text-white cursor-pointer">Terms of Service</li>
+                <li className="hover:text-white cursor-pointer">Privacy Policy</li>
+                <li className="hover:text-white cursor-pointer">Refund Policy</li>
+              </ul>
+            </div>
           </div>
-          <p className="text-sm text-slate-500">© 2024 SwiftMove.</p>
-          <div className="flex gap-6 text-sm">
-            {["Privacy", "Terms", "Contact"].map((l) => (
-              <a key={l} href="#" className="hover:text-white transition-colors">{l}</a>
-            ))}
+          <div className="border-t border-slate-800 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <p className="text-sm text-slate-500">© 2026 SwiftMove Logistics. All rights reserved.</p>
+            <div className="flex gap-4 text-sm text-slate-400">
+              <span className="hover:text-white cursor-pointer">Twitter</span>
+              <span className="hover:text-white cursor-pointer">LinkedIn</span>
+              <span className="hover:text-white cursor-pointer">Instagram</span>
+            </div>
           </div>
         </div>
       </footer>

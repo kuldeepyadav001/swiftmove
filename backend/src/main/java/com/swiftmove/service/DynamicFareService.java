@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -26,7 +28,7 @@ public class DynamicFareService {
 
     private final FareLogRepository fareLogRepository;
     private final RateCardRepository rateCardRepository;
-    private final RestTemplate restTemplate;
+    private final RestTemplate restTemplate = new RestTemplate();
 
     @Value("${ors.api.key}")
     private String orsApiKey;
@@ -312,7 +314,7 @@ public class DynamicFareService {
 
     @SuppressWarnings("unchecked")
    private double[] getOrsDistance(double[] from, double[] to) {
-    Map<String, Object> body = Map.of(...);
+    Map<String, Object> body = Map.of("coordinates", List.of(List.of(from[1], from[0]), List.of(to[1], to[0])));
     HttpHeaders headers = new HttpHeaders();
     headers.set("Authorization", orsApiKey);
     headers.setContentType(MediaType.APPLICATION_JSON);

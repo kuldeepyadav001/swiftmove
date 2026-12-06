@@ -1,49 +1,58 @@
 package com.swiftmove.service;
 
 import com.swiftmove.controller.LocationController;
+import com.swiftmove.dto.BookingRequest;
 import com.swiftmove.dto.FareDtos.FareRequest;
 import com.swiftmove.dto.FareDtos.FareResponse;
 import com.swiftmove.model.Booking;
+import com.swiftmove.model.KycDocument;
 import com.swiftmove.model.RateCard;
 import com.swiftmove.model.User;
 import com.swiftmove.repository.BookingRepository;
+import com.swiftmove.repository.KycRepository;
 import com.swiftmove.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class BookingService {
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     private final BookingRepository bookingRepository;
     private final UserRepository userRepository;
+    private final KycRepository kycRepository;
     private final LocationController locationController;
     private final EmailService emailService;
-    private final DynamicFareService dynamicFareService; // ← NEW
+    private final DynamicFareService dynamicFareService;
 
     // --- CORE LIFECYCLE METHODS ---
 
-    public Booking create(Map<String, Object> req, String shipperEmail) {
+    public Booking create(BookingRequest req, String shipperEmail) {
         User shipper = userRepository.findByEmail(shipperEmail)
                 .orElseThrow(() -> new RuntimeException("Shipper not found"));
 
-        String pickup = (String) req.get("pickup");
-        String drop = (String) req.get("drop");
-        String vehicleType = (String) req.get("vehicleType");
-        int waitingMins = (int) toLong(req.getOrDefault("estimatedWaitingMins", 0));
+        String pickup = req.getPickup();
+        String drop = req.getDrop();
+        String vehicleType = req.getVehicleType();
+        int waitingMins = req.getEstimatedWaitingMins();
 
         // Precise coordinates from the map picker (nullable — older clients
         // or a manual text-only fallback will simply omit these)
-        Double pickupLat = toDoubleOrNull(req.get("pickupLat"));
-        Double pickupLng = toDoubleOrNull(req.get("pickupLng"));
-        Double dropLat   = toDoubleOrNull(req.get("dropLat"));
-        Double dropLng   = toDoubleOrNull(req.get("dropLng"));
+        Double pickupLat = req.getPickupLat();
+        Double pickupLng = req.getPickupLng();
+        Double dropLat   = req.getDropLat();
+        Double dropLng   = req.getDropLng();
 
         // ── 1. Authoritatively recalculate fare on the server ──────────────
         // Never trust the client for money. Recompute using the same service
@@ -60,14 +69,7 @@ public class BookingService {
 
         FareResponse fare = dynamicFareService.calculate(fareReq, shipper.getId());
 
-        // ── 2. Sanity check vs what the client sent ────────────────────────
-        long clientTotal = toLong(req.get("totalFare"));
-        if (clientTotal > 0 && Math.abs(clientTotal - fare.getTotalFare()) > 50) {
-            log.warn("Fare mismatch! client={} server={} — using server value",
-                    clientTotal, fare.getTotalFare());
-        }
-
-        // ── 3. Build booking with the SERVER-computed split ────────────────
+        // ── 2. Build booking with the SERVER-computed split ────────────────
         Booking b = Booking.builder()
                 .shipperUserId(shipper.getId())
                 .shipperName(shipper.getName())
@@ -78,11 +80,11 @@ public class BookingService {
                 .pickupLng(pickupLng)
                 .dropLat(dropLat)
                 .dropLng(dropLng)
-                .goodsType((String) req.get("goodsType"))
-                .weight((String) req.get("weight"))
+                .goodsType(req.getGoodsType())
+                .weight(req.getWeight())
                 .vehicleType(vehicleType)
                 .vehicleLabel(fare.getVehicleLabel())
-                .pickupType((String) req.getOrDefault("pickupType", "now"))
+                .pickupType(req.getPickupType() != null ? req.getPickupType() : "now")
                 // ── Money fields (server-computed, single source of truth) ──
                 .totalFare(fare.getTotalFare())
                 .driverCut(fare.getDriverPayout())
@@ -109,9 +111,21 @@ public class BookingService {
         if (!"PENDING".equals(b.getStatus()))
             throw new RuntimeException("Job no longer available");
 
+        // ── Server-side KYC gate ──
+        // Prevents unverified drivers from accepting jobs even if the UI
+        // somehow lets them through. The UI check is a UX hint; this is
+        // the actual enforcement layer.
+        Optional<KycDocument> kyc = kycRepository.findByDriverId(driver.getId());
+        if (kyc.isEmpty() || !"APPROVED".equals(kyc.get().getStatus())) {
+            log.warn("Driver {} attempted to accept job {} without approved KYC (status: {})",
+                    driver.getId(), bookingId, kyc.map(KycDocument::getStatus).orElse("NONE"));
+            throw new RuntimeException("KYC verification required. Please upload your documents and wait for approval.");
+        }
+
         b.setDriverUserId(driver.getId());
         b.setDriverName(driver.getName());
         b.setDriverEmail(driver.getEmail());
+        b.setDriverPhone(driver.getPhone());
         b.setStatus("ASSIGNED");
         b.setAcceptedAt(LocalDateTime.now());
         b.setUpdatedAt(LocalDateTime.now());
@@ -128,7 +142,7 @@ public class BookingService {
         if (!driverEmail.equals(b.getDriverEmail()))
             throw new RuntimeException("Unauthorized Access");
 
-        String otp = String.valueOf((int) (Math.random() * 900000) + 100000);
+        String otp = String.format("%06d", SECURE_RANDOM.nextInt(900000) + 100000);
         b.setStatus("DELIVERED_PENDING_CONFIRMATION");
         b.setDriverProofImages(images);
         b.setDeliveryOtp(otp);
@@ -154,7 +168,7 @@ public class BookingService {
         if (b.getDeliveryOtpResendCount() >= 3) {
             throw new RuntimeException("Maximum resend limit (3) reached. Contact support.");
         }
-        String newOtp = String.valueOf((int) (Math.random() * 900000) + 100000);
+        String newOtp = String.format("%06d", SECURE_RANDOM.nextInt(900000) + 100000);
         b.setDeliveryOtp(newOtp);
         b.setDeliveryOtpExpiry(LocalDateTime.now().plusMinutes(30));
         b.setDeliveryOtpResendCount(b.getDeliveryOtpResendCount() + 1);
@@ -209,18 +223,31 @@ return saved;
         return bookingRepository.save(b);
     }
 
-    public List<Booking> getShipperBookings(String email) {
-        User u = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
-        return bookingRepository.findByShipperUserIdOrderByCreatedAtDesc(u.getId());
+    public Booking rateBooking(String bookingId, Integer stars, String shipperEmail) {
+        if (stars == null || stars < 1 || stars > 5)
+            throw new RuntimeException("Rating must be between 1 and 5 stars.");
+        Booking b = bookingRepository.findById(bookingId).orElseThrow(() -> new RuntimeException("Booking not found"));
+        if (!shipperEmail.equals(b.getShipperEmail()))
+            throw new RuntimeException("Only the shipper can rate this booking.");
+        if (!"DELIVERED".equals(b.getStatus()))
+            throw new RuntimeException("Can only rate delivered bookings.");
+        b.setShipperRating(stars);
+        b.setUpdatedAt(LocalDateTime.now());
+        return bookingRepository.save(b);
     }
 
-    public List<Booking> getDriverBookings(String email) {
+    public List<Booking> getShipperBookings(String email, Pageable pageable) {
         User u = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
-        return bookingRepository.findByDriverUserIdOrderByCreatedAtDesc(u.getId());
+        return bookingRepository.findByShipperUserIdOrderByCreatedAtDesc(u.getId(), pageable).getContent();
     }
 
-    public List<Booking> getPendingJobs() {
-        return bookingRepository.findByStatusOrderByCreatedAtDesc("PENDING");
+    public List<Booking> getDriverBookings(String email, Pageable pageable) {
+        User u = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+        return bookingRepository.findByDriverUserIdOrderByCreatedAtDesc(u.getId(), pageable).getContent();
+    }
+
+    public List<Booking> getPendingJobs(Pageable pageable) {
+        return bookingRepository.findByStatusOrderByCreatedAtDesc("PENDING", pageable).getContent();
     }
 
     public List<Booking> getAllBookings() {
