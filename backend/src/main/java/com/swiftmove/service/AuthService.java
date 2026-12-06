@@ -8,6 +8,7 @@ import com.swiftmove.model.User;
 import com.swiftmove.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -25,7 +26,8 @@ public class AuthService {
     private final JwtService             jwtService;
     private final AuthenticationManager  authenticationManager;
     private final UserDetailsService     userDetailsService;
-    private final EmailService           emailService;   // ← added
+    private final EmailService           emailService;
+    private final LoginAttemptService    loginAttemptService;
 
     // ── Register ──────────────────────────────────────────────────────────────
     public AuthResponse register(RegisterRequest req) {
@@ -47,7 +49,7 @@ public class AuthService {
                 .updatedAt(LocalDateTime.now())
                 .build());
 
-        // ✅ Send welcome email (async — won't block the response)
+        // Send welcome email (async — won't block the response)
         emailService.sendWelcome(
             savedUser.getEmail(),
             savedUser.getName(),
@@ -63,22 +65,27 @@ public class AuthService {
         );
     }
 
-    // ── Login ─────────────────────────────────────────────────────────────────
+    // ── Login (with brute force protection) ───────────────────────────────────
     public AuthResponse login(LoginRequest req) {
 
-        authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(req.getEmail(), req.getPassword())
-        );
+        // Security: Check if account is locked due to too many failed attempts
+        loginAttemptService.checkLockout(req.getEmail());
+
+        try {
+            authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(req.getEmail(), req.getPassword())
+            );
+        } catch (BadCredentialsException e) {
+            // Security: Record failed attempt for lockout tracking
+            loginAttemptService.recordFailure(req.getEmail());
+            throw new BadCredentialsException("Incorrect email or password.");
+        }
+
+        // Success — reset failed attempt counter
+        loginAttemptService.recordSuccess(req.getEmail());
 
         User user = userRepository.findByEmail(req.getEmail())
             .orElseThrow(() -> new SwiftMoveException("User not found."));
-
-        // NOTE: we intentionally do NOT reject login based on a client-submitted
-        // role anymore. The login form only exposes "Shipper" / "Driver" tabs,
-        // but an admin account must still be able to log in through either one —
-        // the actual role always comes from the database (below) and the
-        // frontend routes to the correct dashboard (including the admin board)
-        // based on that authoritative value, not on what the user clicked.
 
         UserDetails ud = userDetailsService.loadUserByUsername(user.getEmail());
         String token = jwtService.generateToken(ud, user.getRole().name());

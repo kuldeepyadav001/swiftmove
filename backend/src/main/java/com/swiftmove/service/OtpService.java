@@ -24,39 +24,45 @@ public class OtpService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    // ── Step 1: Request OTP ───────────────────────────────────────────────────
+    /**
+     * Step 1: Request OTP.
+     * Security fix: Always returns success message to prevent email enumeration.
+     * If email doesn't exist, we silently return without sending email.
+     */
     public Map<String, String> requestOtp(String email) {
+        // Always return the same response — don't reveal if email exists
+        String maskedEmail = maskEmail(email);
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException(
-                    "No account found with this email address."));
+        userRepository.findByEmail(email).ifPresent(user -> {
+            // Delete any existing OTPs for this email
+            otpRepository.deleteAllByEmail(email);
 
-        // Delete any existing OTPs for this email
-        otpRepository.deleteAllByEmail(email);
+            // Generate 6-digit OTP
+            String otp = String.format("%06d", RANDOM.nextInt(1_000_000));
 
-        // Generate 6-digit OTP
-        String otp = String.format("%06d", RANDOM.nextInt(1_000_000));
+            // Save to MongoDB
+            otpRepository.save(OtpToken.create(email, otp));
 
-        // Save to MongoDB
-        otpRepository.save(OtpToken.create(email, otp));
+            // Send email
+            emailService.sendOtp(email, user.getName(), otp);
 
-        // Send email
-        emailService.sendOtp(email, user.getName(), otp);
+            log.info("Password reset OTP sent to user {}", user.getId());
+        });
 
-        log.info("OTP sent to {}", email);
-
+        // Always return success — prevents email enumeration
         return Map.of(
-            "message", "OTP sent to " + maskEmail(email),
-            "email",   email
+            "message", "If an account exists with that email, an OTP has been sent.",
+            "email",   maskedEmail
         );
     }
 
-    // ── Step 2: Verify OTP ────────────────────────────────────────────────────
+    /**
+     * Step 2: Verify OTP.
+     * Note: We don't consume the OTP here because the frontend calls
+     * /verify-otp first, then /reset-password with the same OTP.
+     * The OTP is consumed in resetPassword() after successful password change.
+     */
     public Map<String, String> verifyOtp(String email, String otp) {
-
-        // Important: do NOT mark the OTP as used here.
-        // The frontend first calls /verify-otp, then calls /reset-password with
-        // the same OTP. If we consume it during verification, reset-password fails.
         validateOtp(email, otp);
 
         return Map.of(
@@ -65,13 +71,15 @@ public class OtpService {
         );
     }
 
-    // ── Step 3: Reset password ────────────────────────────────────────────────
+    /**
+     * Step 3: Reset password.
+     * OTP is consumed (deleted) only after successful password change.
+     */
     public Map<String, String> resetPassword(String email, String otp, String newPassword) {
-
-        // Validate OTP again at the final sensitive action.
+        // Validate OTP at the final sensitive action
         validateOtp(email, otp);
 
-        // Validate password
+        // Validate password strength
         if (newPassword == null || newPassword.length() < 8) {
             throw new RuntimeException("Password must be at least 8 characters.");
         }
@@ -86,7 +94,7 @@ public class OtpService {
         // Consume / clean up OTPs only after successful password change
         otpRepository.deleteAllByEmail(email);
 
-        log.info("Password reset for {}", email);
+        log.info("Password reset successful for user {}", user.getId());
 
         return Map.of("message", "Password reset successfully. You can now log in.");
     }
@@ -118,13 +126,16 @@ public class OtpService {
 
     // ── Helper ────────────────────────────────────────────────────────────────
     private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) return "***";
         String[] parts = email.split("@");
-        if (parts.length != 2) return email;
         String name = parts[0];
         String domain = parts[1];
+        if (name.length() <= 2) {
+            return "*@domain";
+        }
         String masked = name.charAt(0) +
                 "*".repeat(Math.max(0, name.length() - 2)) +
-                (name.length() > 1 ? String.valueOf(name.charAt(name.length()-1)) : "");
+                name.charAt(name.length() - 1);
         return masked + "@" + domain;
     }
 }

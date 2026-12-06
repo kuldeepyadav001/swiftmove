@@ -39,6 +39,25 @@ public class BookingService {
     // --- CORE LIFECYCLE METHODS ---
 
     public Booking create(BookingRequest req, String shipperEmail) {
+        // ── Input validation ──
+        if (req.getPickup() == null || req.getPickup().isBlank())
+            throw new RuntimeException("Pickup address is required.");
+        if (req.getDrop() == null || req.getDrop().isBlank())
+            throw new RuntimeException("Drop address is required.");
+        if (req.getVehicleType() == null || req.getVehicleType().isBlank())
+            throw new RuntimeException("Vehicle type is required.");
+        if (req.getGoodsType() == null || req.getGoodsType().isBlank())
+            throw new RuntimeException("Goods type is required.");
+        if (req.getWeight() == null || req.getWeight().isBlank())
+            throw new RuntimeException("Weight is required.");
+        if (req.getPickup().length() > 500 || req.getDrop().length() > 500)
+            throw new RuntimeException("Address too long (max 500 characters).");
+
+        // Validate vehicle type
+        List<String> validVehicles = List.of("bike", "three-wheeler", "tata-ace", "pickup", "large-truck");
+        if (!validVehicles.contains(req.getVehicleType()))
+            throw new RuntimeException("Invalid vehicle type: " + req.getVehicleType());
+
         User shipper = userRepository.findByEmail(shipperEmail)
                 .orElseThrow(() -> new RuntimeException("Shipper not found"));
 

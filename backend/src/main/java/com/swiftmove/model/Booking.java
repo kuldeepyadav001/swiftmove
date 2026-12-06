@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.annotation.Transient;
@@ -20,9 +22,15 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "bookings")
+@CompoundIndex(def = "{'createdAt': -1}")
+@CompoundIndex(def = "{'status': 1, 'createdAt': -1}")
 public class Booking {
     @Id
     private String id;
+
+    // Optimistic locking — prevents race conditions on concurrent updates
+    @Version
+    private Long version;
 
     // --- Shipper (Customer) Details ---
     @Indexed
