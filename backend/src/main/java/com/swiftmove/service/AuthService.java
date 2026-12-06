@@ -66,7 +66,7 @@ public class AuthService {
     }
 
     // ── Login (with brute force protection) ───────────────────────────────────
-    public AuthResponse login(LoginRequest req) {
+    public AuthResponse login(LoginRequest req, String ipAddress) {
 
         // Security: Check if account is locked due to too many failed attempts
         loginAttemptService.checkLockout(req.getEmail());
@@ -77,7 +77,7 @@ public class AuthService {
             );
         } catch (BadCredentialsException e) {
             // Security: Record failed attempt for lockout tracking
-            loginAttemptService.recordFailure(req.getEmail());
+            loginAttemptService.recordFailure(req.getEmail(), ipAddress);
             throw new BadCredentialsException("Incorrect email or password.");
         }
 
