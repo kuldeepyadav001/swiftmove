@@ -4,6 +4,7 @@ import com.swiftmove.dto.BookingRequest;
 import com.swiftmove.dto.DeliveryDtos;
 import com.swiftmove.model.Booking;
 import com.swiftmove.service.BookingService;
+import com.swiftmove.util.InputSanitizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +22,13 @@ import java.util.Map;
 public class BookingController {
 
     private final BookingService bookingService;
+    private final InputSanitizer inputSanitizer;
+
+    private void validateBookingId(String id) {
+        if (!inputSanitizer.isValidObjectId(id)) {
+            throw new IllegalArgumentException("Invalid booking ID format");
+        }
+    }
 
     @PostMapping
     public ResponseEntity<Booking> create(@RequestBody BookingRequest req) {
@@ -53,34 +61,40 @@ public class BookingController {
 
     @PutMapping("/{id}/accept")
     public ResponseEntity<Booking> accept(@PathVariable String id) {
+        validateBookingId(id);
         return ResponseEntity.ok(bookingService.accept(id, getEmail()));
     }
 
     @PutMapping("/{id}/request-delivery")
     public ResponseEntity<Booking> requestDelivery(
             @PathVariable String id, @RequestBody DeliveryDtos.RequestDeliveryRequest req) {
+        validateBookingId(id);
         return ResponseEntity.ok(bookingService.requestDelivery(id, req.getImages(), getEmail()));
     }
 
     @PutMapping("/{id}/resend-delivery-otp")
     public ResponseEntity<Booking> resendOtp(@PathVariable String id) {
+        validateBookingId(id);
         return ResponseEntity.ok(bookingService.resendDeliveryOtp(id, getEmail()));
     }
 
     @PutMapping("/{id}/verify-delivery-otp")
     public ResponseEntity<Booking> verifyOtp(
             @PathVariable String id, @RequestBody DeliveryDtos.VerifyOtpRequest req) {
+        validateBookingId(id);
         return ResponseEntity.ok(bookingService.verifyDeliveryOtp(id, req.getOtp(), getEmail()));
     }
 
     @PutMapping("/{id}/report-dispute")
     public ResponseEntity<Booking> reportDispute(
             @PathVariable String id, @RequestBody DeliveryDtos.DisputeRequest req) {
+        validateBookingId(id);
         return ResponseEntity.ok(bookingService.reportDispute(id, req.getReason(), getEmail()));
     }
 
     @PutMapping("/{id}/cancel")
     public ResponseEntity<Booking> cancel(@PathVariable String id) {
+        validateBookingId(id);
         return ResponseEntity.ok(bookingService.cancel(id, getEmail()));
     }
 
@@ -88,6 +102,7 @@ public class BookingController {
     @PutMapping("/{id}/rate")
     public ResponseEntity<Booking> rateBooking(
             @PathVariable String id, @RequestBody Map<String, Integer> req) {
+        validateBookingId(id);
         return ResponseEntity.ok(bookingService.rateBooking(id, req.get("stars"), getEmail()));
     }
 

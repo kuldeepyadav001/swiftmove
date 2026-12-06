@@ -23,8 +23,8 @@ public class EmailService {
     @Value("${app.name:SwiftMove}")
     private String appName;
 
-@Async
-public void sendEmail(String to, String subject, String htmlBody) {
+    @Async("emailTaskExecutor")
+    public void sendEmail(String to, String subject, String htmlBody) {
     try {
         doSend(to, subject, htmlBody);
         log.info("Email sent to {}: {}", to, subject);
@@ -51,7 +51,8 @@ public boolean sendEmailSync(String to, String subject, String htmlBody) {
         return false;
     }
 }
-    public boolean sendDeliveryOtp(String to, String shipperName, String otp, String bookingId) {
+    @Async("emailTaskExecutor")
+    public void sendDeliveryOtp(String to, String shipperName, String otp, String bookingId) {
         String subject = "Delivery OTP for Booking " + bookingId;
         String body = emailTemplate(
             "Confirm Delivery",
@@ -64,7 +65,20 @@ public boolean sendEmailSync(String to, String subject, String htmlBody) {
             "<p style='color:#ef4444;font-size:12px;margin-top:10px'>Valid for 30 minutes</p></div>",
             "If there is an issue, do not share the OTP and report it in the app."
         );
-         return sendEmailSync(to, subject, body);
+        try {
+            doSend(to, subject, body);
+            log.info("Delivery OTP email sent to {} for booking {}", maskEmail(to), bookingId);
+        } catch (Exception e) {
+            log.error("Failed to send delivery OTP email to {}: {}", maskEmail(to), e.getMessage());
+        }
+    }
+
+    private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) return "***";
+        String[] parts = email.split("@");
+        String name = parts[0];
+        if (name.length() <= 2) return "**@" + parts[1];
+        return name.charAt(0) + "**@" + parts[1];
     }
 
 

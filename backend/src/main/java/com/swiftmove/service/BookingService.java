@@ -171,11 +171,8 @@ public class BookingService {
 
         Booking saved = bookingRepository.save(b);
 
-        boolean emailSent = emailService.sendDeliveryOtp(b.getShipperEmail(), b.getShipperName(), otp, b.getId());
-        if (!emailSent) {
-            log.warn("Delivery OTP email FAILED to send for booking {} (shipper: {}).", b.getId(), b.getShipperEmail());
-        }
-        saved.setOtpEmailSent(emailSent);
+        // Send OTP email asynchronously
+        emailService.sendDeliveryOtp(b.getShipperEmail(), b.getShipperName(), otp, b.getId());
 
         locationController.notifyStatusUpdate(saved.getId(), saved.getStatus(), saved.getDriverUserId(),
                 saved.getDriverName());
@@ -193,12 +190,11 @@ public class BookingService {
         b.setDeliveryOtpResendCount(b.getDeliveryOtpResendCount() + 1);
 
         Booking saved = bookingRepository.save(b);
-boolean emailSent = emailService.sendDeliveryOtp(b.getShipperEmail(), b.getShipperName(), newOtp, b.getId());
-if (!emailSent) {
-    log.warn("Resend of delivery OTP email FAILED for booking {} (shipper: {}).", b.getId(), b.getShipperEmail());
-}
-saved.setOtpEmailSent(emailSent);
-return saved;
+
+        // Send OTP email asynchronously
+        emailService.sendDeliveryOtp(b.getShipperEmail(), b.getShipperName(), newOtp, b.getId());
+
+        return saved;
     }
 
     public Booking verifyDeliveryOtp(String bookingId, String userOtp, String driverEmail) {
